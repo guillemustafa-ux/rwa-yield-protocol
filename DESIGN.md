@@ -182,7 +182,7 @@ adversarial — leyendo `investInTBill`/`divestFromTBill` contra la definición 
 confiable por diseño (igual que `NAV_UPDATER_ROLE`) — esto no es un exploit
 permissionless, es una ventana operativa de un actor que ya tiene otras formas de
 hacer daño si es malicioso. La solución fue una regla operativa —*"fulfillear solo con
-transit == 0"*— documentada en el contrato y **demostrada, no solo enunciada**:
+transit == 0"*— documentada en esta sección y en los tests (`contracts/test/attacks/RwaVault.attacks.t.sol`), no en el contrato, y **demostrada, no solo enunciada**:
 `test_Finding_AssetsInTransitWindow` cuantifica el daño exacto (Bob se lleva ~1.67x las
 shares justas si se lo fulfillea durante la ventana; Alice queda diluida a menos de 1
 USDC de su depósito de 1,000 en el caso límite de
