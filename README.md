@@ -75,8 +75,8 @@ son exactamente los que predice el diseño — `Upgraded(0x9f19...2b23)` (ERC196
 `Initialized(2)` (el `reinitializer(2)` de `initializeV2`) y
 `ManagementFeeInitialized(100, deployer)`. El proxy no cambió de dirección. Lo único
 que cambió fue el slot de implementación (`V1 0xC5EF...971E` → `V2 0x9f19...2b23`), y
-el estado — shares del seed (1e15), `totalAssets()` (1000e6 dUSDC), y los 4 roles
-operativos — sobrevivió intacto. Eso es lo que hace a UUPS distinto de "redeployar de
+el estado — shares del seed (1e15), `totalAssets()` (1000e6 dUSDC al momento del
+upgrade), y los 4 roles operativos — sobrevivió intacto. Eso es lo que hace a UUPS distinto de "redeployar de
 nuevo": el contrato lógico cambió, la cuenta que todos usan no.
 
 > Nota de verificación: en `contracts/deployments/sepolia.json`, `liveUpgrade.txHash` es
@@ -100,9 +100,11 @@ cast implementation $PROXY --rpc-url $RPC
 cast receipt 0xa42a4c94f41756ec0e84986c61160c0277e0538d57aeeb313642d7fef1844594 --rpc-url $RPC
 
 # 3. El estado sobrevivió: totalAssets() y totalSupply() del vault, leídos HOY sobre el
-#    proxy con el ABI de V2 (funciona porque el proxy delega en V2)
-cast call $PROXY "totalAssets()(uint256)" --rpc-url $RPC   # esperado: 1000000000 (1000e6 dUSDC)
-cast call $PROXY "totalSupply()(uint256)" --rpc-url $RPC   # esperado: 1000000000000000 (1e15)
+#    proxy con el ABI de V2 (funciona porque el proxy delega en V2).
+#    Hoy dan MÁS que el seed: 1000 dUSDC del seed + 50 dUSDC del depósito CCIP del 07/07
+#    (ver nota debajo), no un número "movido" por el upgrade.
+cast call $PROXY "totalAssets()(uint256)" --rpc-url $RPC   # esperado: 1050000000 (1050e6 dUSDC = 1000 + 50)
+cast call $PROXY "totalSupply()(uint256)" --rpc-url $RPC   # esperado: ~1.05e15 (1e15 del seed + 5e13 del depósito CCIP + unas pocas shares de management fee)
 
 # 4. Los roles operativos otorgados en el deploy (D4) siguen intactos post-upgrade
 cast call $PROXY "hasRole(bytes32,address)(bool)" \
@@ -113,9 +115,19 @@ cast call $PROXY "managementFeeBps()(uint256)" --rpc-url $RPC   # esperado: 100
 ```
 
 Los 5 comandos de arriba están corridos y verificados contra la RPC pública real al
-escribir este README — no son teóricos. Si (1) devuelve la V2, (3) devuelve los
-valores del seed, y (5) devuelve `100`, el upgrade pasó de verdad y el estado no se
+escribir este README — no son teóricos. Si (1) devuelve la V2, (3) devuelve el seed
+más el depósito CCIP, y (5) devuelve `100`, el upgrade pasó de verdad y el estado no se
 perdió: no hace falta confiar en este README, la cadena lo dice.
+
+> **Por qué `totalAssets()` hoy es 1050 dUSDC y no 1000.** Son dos eventos distintos:
+> el seed de **1000 dUSDC** (depositado y reclamado antes del upgrade del 2026-07-06, lo
+> que el upgrade tenía que preservar) **+ 50 dUSDC** de un depósito cross-chain por CCIP
+> (Arbitrum Sepolia → Sepolia) del 2026-07-07, posterior al upgrade, reclamado en la tx
+> `0x2ffb764fb3bf8213672202107ed201bd84f20a8fd5b9ba7476bcc37eaf998831` (bloque
+> `11223161`). Total: `1000e6 + 50e6 = 1050e6` (1050 dUSDC). El upgrade no sumó ni
+> restó nada: el valor `1000e6` solo describe el estado al momento del upgrade. Detalle
+> del mensaje CCIP en [`contracts/deployments/sepolia.json`](./contracts/deployments/sepolia.json)
+> (`f3LiveActivation`) y en la sección 7.2 de [`ARCHITECTURE.md`](./ARCHITECTURE.md).
 
 ## Estructura del repo
 
